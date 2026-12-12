@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: 'Kanit', sans-serif;
+  background-color: #f8fafc;
+}
+
+.scrollbar-none::-webkit-scrollbar { display: none; }
+.scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* มือถือ: กัน iOS ซูมอัตโนมัติเมื่อแตะช่องกรอก และเว้นขอบล่างให้เมนู (iPhone รุ่นมีขีดล่าง) */
+input, select, textarea { font-size: 16px !important; }
+@media (min-width: 768px) { input, select, textarea { font-size: inherit !important; } }
+nav.fixed.bottom-0 { padding-bottom: calc(0.375rem + env(safe-area-inset-bottom, 0px)); }
+html { -webkit-text-size-adjust: 100%; }

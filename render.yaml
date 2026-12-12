@@ -1,0 +1,18 @@
+# ฝากขึ้น Render.com ให้ได้ลิงก์ถาวร https://ชื่อ.onrender.com
+services:
+  - type: web
+    name: sportborrow-pro
+    runtime: node
+    plan: free            # free = ข้อมูลรีเซ็ตเมื่อรีสตาร์ท / ถ้าต้องการเก็บข้อมูลถาวรให้ใช้ plan: starter แล้วเอา # หน้า disk ออก
+    healthCheckPath: /healthz
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false       # Render จะให้กรอกรหัสเองตอนสร้าง
+      # - key: DATA_DIR
+      #   value: /var/data
+    # disk:
+    #   name: data
+    #   mountPath: /var/data
+    #   sizeGB: 1
