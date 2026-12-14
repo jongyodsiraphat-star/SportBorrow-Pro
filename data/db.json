@@ -1,0 +1,142 @@
+{
+  "equipment": [
+    {
+      "id": "EQ-001",
+      "name": "ลูกฟุตบอล Molten No.5",
+      "category": "ฟุตบอล/ฟุตซอล",
+      "totalQuantity": 10,
+      "availableQuantity": 9,
+      "image": "https://images.unsplash.com/photo-1614632537190-23e4146777db?w=600&q=80",
+      "location": "ตู้ A1 - ชั้น 1"
+    },
+    {
+      "id": "EQ-002",
+      "name": "บาสเกตบอล Molten BG4500",
+      "category": "บาสเกตบอล",
+      "totalQuantity": 8,
+      "availableQuantity": 7,
+      "image": "https://images.unsplash.com/photo-1546519638-68e109498ffc?w=600&q=80",
+      "location": "ตู้ B2 - ชั้น 1"
+    },
+    {
+      "id": "EQ-003",
+      "name": "ไม้แบดมินตัน Yonex ASTROX",
+      "category": "แบดมินตัน",
+      "totalQuantity": 12,
+      "availableQuantity": 12,
+      "image": "https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=600&q=80",
+      "location": "ตู้ C1 - ชั้น 2"
+    },
+    {
+      "id": "EQ-004",
+      "name": "ชุดปิงปอง (ไม้ปิงปอง + ลูกปิงปอง)",
+      "category": "ปิงปอง",
+      "totalQuantity": 10,
+      "availableQuantity": 10,
+      "image": "",
+      "location": "ตู้ D1 - ชั้น 2"
+    },
+    {
+      "id": "EQ-005",
+      "name": "ลูกตะกร้อแข่งขัน",
+      "category": "ตะกร้อ",
+      "totalQuantity": 10,
+      "availableQuantity": 10,
+      "image": "",
+      "location": "ตู้ E1 - ชั้น 2"
+    }
+  ],
+  "records": [
+    {
+      "recordId": "REC-1797074170209",
+      "itemId": "EQ-001",
+      "itemName": "ลูกฟุตบอล Molten No.5",
+      "borrowerName": "Sunti",
+      "borrowerId": "5566677",
+      "borrowerPhone": "0856398524",
+      "quantity": 1,
+      "borrowDate": "2026-12-12",
+      "returnDate": "2026-12-22",
+      "status": "PENDING",
+      "createdAt": "2026-12-12T11:16:10.209Z"
+    },
+    {
+      "recordId": "REC-1797073311406",
+      "itemId": "EQ-002",
+      "itemName": "บาสเกตบอล Molten BG4500",
+      "borrowerName": "fffff",
+      "borrowerId": "26262622",
+      "borrowerPhone": "5252552",
+      "quantity": 1,
+      "borrowDate": "2026-12-12",
+      "returnDate": "2026-12-12",
+      "status": "APPROVED",
+      "createdAt": "2026-12-12T11:01:51.406Z"
+    },
+    {
+      "recordId": "REC-1797072769542",
+      "itemId": "EQ-001",
+      "itemName": "ลูกฟุตบอล Molten No.5",
+      "borrowerName": "นาย สิรภัทร จองยอด",
+      "borrowerId": "68319010008",
+      "borrowerPhone": "0825521289",
+      "quantity": 1,
+      "borrowDate": "2026-12-12",
+      "returnDate": "2026-12-13",
+      "status": "APPROVED",
+      "createdAt": "2026-12-12T10:52:49.542Z"
+    },
+    {
+      "recordId": "REC-1797068982657",
+      "itemId": "EQ-001",
+      "itemName": "ลูกฟุตบอล Molten No.5",
+      "borrowerName": "Eiei",
+      "borrowerId": "65100777",
+      "borrowerPhone": "0863952874",
+      "quantity": 1,
+      "borrowDate": "2026-12-12",
+      "returnDate": "2026-12-12",
+      "status": "PENDING",
+      "createdAt": "2026-12-12T09:49:42.657Z"
+    },
+    {
+      "recordId": "REC-1794367813060",
+      "itemId": "EQ-001",
+      "itemName": "ลูกฟุตบอล Molten No.5",
+      "borrowerName": "นาย สุชานนท์ ช้างคุ้ม",
+      "borrowerId": "6831910014",
+      "borrowerPhone": "0852254555",
+      "quantity": 1,
+      "borrowDate": "2026-11-11",
+      "returnDate": "2026-11-12",
+      "status": "PENDING",
+      "createdAt": "2026-11-11T03:30:13.061Z"
+    },
+    {
+      "recordId": "REC-1794207248268",
+      "itemId": "EQ-002",
+      "itemName": "บาสเกตบอล Molten BG4500",
+      "borrowerName": "ijijiji",
+      "borrowerId": "26266",
+      "borrowerPhone": "020202",
+      "quantity": 1,
+      "borrowDate": "2026-11-09",
+      "returnDate": "2026-11-10",
+      "status": "PENDING",
+      "createdAt": "2026-11-09T06:54:08.268Z"
+    },
+    {
+      "recordId": "REC-1794123341261",
+      "itemId": "EQ-001",
+      "itemName": "ลูกฟุตบอล Molten No.5",
+      "borrowerName": "นาย",
+      "borrowerId": "6831",
+      "borrowerPhone": "086",
+      "quantity": 1,
+      "borrowDate": "2026-11-08",
+      "returnDate": "2026-11-09",
+      "status": "PENDING",
+      "createdAt": "2026-11-08T07:35:41.261Z"
+    }
+  ]
+}
