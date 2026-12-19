@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, X, RotateCcw, Download } from 'lucide-react';
+import { Check, X, RotateCcw, Download, Image as ImageIcon } from 'lucide-react';
 import type { BorrowRecord, RecordStatus } from '../types';
 
 interface Props {
@@ -25,9 +25,10 @@ const FILTERS: { id: 'ALL' | RecordStatus; label: string }[] = [
   { id: 'REJECTED', label: 'ปฏิเสธ' }
 ];
 
-// หน้าคำขอยืม + ประวัติย้อนหลัง (Admin อนุมัติ/ปฏิเสธ/รับคืน และส่งออก CSV)
+// หน้าคำขอยืม + ประวัติย้อนหลัง (Admin อนุมัติ/ปฏิเสธ/รับคืน ดูรูปหลักฐาน และส่งออก CSV)
 export default function HistoryView({ records, onApprove, onReject, onReturn, onExport }: Props) {
   const [filter, setFilter] = useState<'ALL' | RecordStatus>('ALL');
+  const [photoRecord, setPhotoRecord] = useState<BorrowRecord | null>(null);
   const today = new Date().toISOString().split('T')[0];
   const list = records.filter(r => filter === 'ALL' || r.status === filter);
 
@@ -70,10 +71,21 @@ export default function HistoryView({ records, onApprove, onReject, onReturn, on
               )}
               {list.map(r => {
                 const overdue = r.status === 'APPROVED' && r.returnDate < today;
+                const hasPhotos = Boolean(r.itemPhoto || r.borrowerPhoto);
                 return (
                   <tr key={r.recordId} className="hover:bg-slate-50">
                     <td className="py-3 px-4 font-mono text-[11px]">{r.recordId}</td>
-                    <td className="py-3 px-4 font-semibold">{r.itemName} <span className="text-slate-400 font-normal">x{r.quantity}</span></td>
+                    <td className="py-3 px-4 font-semibold">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span>{r.itemName}</span>
+                        <span className="text-slate-400 font-normal">x{r.quantity}</span>
+                        {(r.isCustomItem || r.itemId === 'CUSTOM') && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            นอกรายการ
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="py-3 px-4">
                       {r.borrowerName}
                       <div className="text-[11px] text-slate-400">{r.borrowerId} · {r.borrowerPhone}</div>
@@ -86,10 +98,18 @@ export default function HistoryView({ records, onApprove, onReject, onReturn, on
                       <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
                       {r.rejectReason && <div className="text-[11px] text-slate-400 mt-1">{r.rejectReason}</div>}
                     </td>
-                    <td className="py-3 px-4 text-center whitespace-nowrap">
+                    <td className="py-3 px-4 text-center whitespace-nowrap space-x-1">
+                      {hasPhotos && (
+                        <button
+                          onClick={() => setPhotoRecord(r)}
+                          className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold inline-flex items-center"
+                        >
+                          <ImageIcon className="w-3 h-3 mr-1" />ดูรูปหลักฐาน
+                        </button>
+                      )}
                       {r.status === 'PENDING' && (
                         <>
-                          <button onClick={() => onApprove(r)} className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold mr-1 inline-flex items-center"><Check className="w-3 h-3 mr-1" />อนุมัติ</button>
+                          <button onClick={() => onApprove(r)} className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold inline-flex items-center"><Check className="w-3 h-3 mr-1" />อนุมัติ</button>
                           <button onClick={() => onReject(r)} className="px-2.5 py-1 bg-rose-100 text-rose-600 rounded-lg text-xs font-semibold inline-flex items-center"><X className="w-3 h-3 mr-1" />ปฏิเสธ</button>
                         </>
                       )}
@@ -104,6 +124,53 @@ export default function HistoryView({ records, onApprove, onReject, onReturn, on
           </table>
         </div>
       </div>
+
+      {photoRecord && (
+        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => setPhotoRecord(null)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <h3 className="text-base font-bold text-slate-800">รูปหลักฐานการยืม</h3>
+            <p className="text-xs text-slate-500 mb-4">
+              {photoRecord.itemName} (x{photoRecord.quantity}) · ผู้ยืม: {photoRecord.borrowerName} ({photoRecord.borrowerId})
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <div className="text-xs font-semibold text-slate-600">รูปของที่ยืม</div>
+                {photoRecord.itemPhoto ? (
+                  <img
+                    src={photoRecord.itemPhoto}
+                    alt="รูปของที่ยืม"
+                    className="w-full h-64 object-cover rounded-2xl border border-slate-200 bg-slate-50"
+                  />
+                ) : (
+                  <div className="h-64 rounded-2xl border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">
+                    ไม่มีรูปของที่ยืม
+                  </div>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-xs font-semibold text-slate-600">รูปหน้าผู้ยืม</div>
+                {photoRecord.borrowerPhoto ? (
+                  <img
+                    src={photoRecord.borrowerPhoto}
+                    alt="รูปหน้าผู้ยืม"
+                    className="w-full h-64 object-cover rounded-2xl border border-slate-200 bg-slate-50"
+                  />
+                ) : (
+                  <div className="h-64 rounded-2xl border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">
+                    ไม่มีรูปหน้าผู้ยืม
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

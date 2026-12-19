@@ -14,6 +14,9 @@ export interface BorrowRecord {
   recordId: string;
   itemId: string;
   itemName: string;
+  isCustomItem?: boolean;
+  itemPhoto?: string;
+  borrowerPhoto?: string;
   borrowerName: string;
   borrowerId: string;
   borrowerPhone: string;
@@ -28,6 +31,10 @@ export interface BorrowRecord {
 
 export interface BorrowForm {
   itemId: string;
+  itemName?: string;
+  isCustomItem?: boolean;
+  itemPhoto?: string;
+  borrowerPhoto?: string;
   borrowerName: string;
   borrowerId: string;
   borrowerPhone: string;

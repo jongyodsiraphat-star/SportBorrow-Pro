@@ -82,7 +82,9 @@ async function sendLineNotification(message: string): Promise<void> {
 // ---------- ฐานข้อมูล (ไฟล์ JSON) ----------
 interface Equipment { id: string; name: string; category: string; totalQuantity: number; availableQuantity: number; image: string; location: string; }
 interface BorrowRecord {
-  recordId: string; itemId: string; itemName: string; borrowerName: string; borrowerId: string;
+  recordId: string; itemId: string; itemName: string;
+  isCustomItem?: boolean; itemPhoto?: string; borrowerPhoto?: string;
+  borrowerName: string; borrowerId: string;
   borrowerPhone: string; quantity: number; borrowDate: string; returnDate: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED'; createdAt: string; rejectReason?: string; returnedAt?: string;
 }
@@ -116,7 +118,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new SocketIOServer(server, { cors: { origin: '*' }, transports: ['websocket', 'polling'] });
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '15mb' }));
 
 const tokens = new Set<string>();
 const today = () => new Date().toISOString().split('T')[0];
@@ -190,18 +192,37 @@ app.delete('/api/equipment/:id', requireAdmin, (req, res) => {
 app.get('/api/records', requireAdmin, (_req, res) => res.json({ data: db.records }));
 
 app.post('/api/borrow', (req, res) => {
-  const { itemId, borrowerName, borrowerId, borrowerPhone, returnDate } = req.body || {};
+  const { itemId, itemName, isCustomItem, itemPhoto, borrowerPhoto, borrowerName, borrowerId, borrowerPhone, returnDate } = req.body || {};
   const quantity = Number(req.body?.quantity) || 1;
-  const item = db.equipment.find(e => e.id === itemId);
-  if (!item) return res.status(404).json({ message: 'ไม่พบอุปกรณ์' });
+  const custom = Boolean(isCustomItem) || itemId === 'CUSTOM';
+
   if (!borrowerName?.trim() || !borrowerId?.trim() || !borrowerPhone?.trim() || !returnDate)
     return res.status(400).json({ message: 'กรุณากรอกข้อมูลให้ครบถ้วน' });
   if (!Number.isInteger(quantity) || quantity < 1) return res.status(400).json({ message: 'จำนวนไม่ถูกต้อง' });
-  if (quantity > item.availableQuantity) return res.status(400).json({ message: `อุปกรณ์เหลือเพียง ${item.availableQuantity} ชิ้น` });
   if (returnDate < today()) return res.status(400).json({ message: 'วันที่คืนต้องไม่ใช่วันที่ผ่านมาแล้ว' });
 
+  let resolvedItemId = itemId;
+  let resolvedItemName = '';
+
+  if (custom) {
+    resolvedItemId = 'CUSTOM';
+    resolvedItemName = String(itemName || '').trim();
+    if (!resolvedItemName) return res.status(400).json({ message: 'กรุณาระบุชื่อของที่ยืม' });
+    if (!itemPhoto || !borrowerPhoto)
+      return res.status(400).json({ message: 'การยืมของนอกรายการต้องถ่ายรูปของที่ยืมและรูปหน้าผู้ยืมให้ครบ' });
+  } else {
+    const item = db.equipment.find(e => e.id === itemId);
+    if (!item) return res.status(404).json({ message: 'ไม่พบอุปกรณ์' });
+    if (quantity > item.availableQuantity) return res.status(400).json({ message: `อุปกรณ์เหลือเพียง ${item.availableQuantity} ชิ้น` });
+    resolvedItemId = item.id;
+    resolvedItemName = item.name;
+  }
+
   const record: BorrowRecord = {
-    recordId: 'REC-' + Date.now(), itemId: item.id, itemName: item.name,
+    recordId: 'REC-' + Date.now(),
+    itemId: resolvedItemId,
+    itemName: resolvedItemName,
+    ...(custom ? { isCustomItem: true, itemPhoto, borrowerPhoto } : {}),
     borrowerName: borrowerName.trim(), borrowerId: borrowerId.trim(), borrowerPhone: borrowerPhone.trim(),
     quantity, borrowDate: today(), returnDate, status: 'PENDING', createdAt: new Date().toISOString()
   };
@@ -209,11 +230,11 @@ app.post('/api/borrow', (req, res) => {
   saveDB(db);
   io.emit('admin_new_request', record);
   changed();
-  console.log(`[ขอยืมใหม่] ${record.itemName} x${quantity} โดย ${record.borrowerName}`);
+  console.log(`[ขอยืมใหม่] ${record.itemName} x${quantity} โดย ${record.borrowerName}${custom ? ' (นอกรายการ)' : ''}`);
 
   void sendLineNotification(
     [
-      '📥 มีคำขอยืมอุปกรณ์ใหม่ (SportBorrow Pro)',
+      custom ? '📥 มีคำขอยืมของนอกรายการใหม่ (SportBorrow Pro)' : '📥 มีคำขอยืมอุปกรณ์ใหม่ (SportBorrow Pro)',
       `รหัสรายการ: ${record.recordId}`,
       `อุปกรณ์: ${record.itemName} (${record.quantity} ชิ้น)`,
       `ผู้ยืม: ${record.borrowerName} (${record.borrowerId})`,
@@ -234,9 +255,11 @@ function findRecord(req: express.Request, res: express.Response) {
 app.patch('/api/records/:id/approve', requireAdmin, (req, res) => {
   const r = findRecord(req, res); if (!r) return;
   if (r.status !== 'PENDING') return res.status(400).json({ message: 'รายการนี้ถูกดำเนินการไปแล้ว' });
-  const item = db.equipment.find(e => e.id === r.itemId);
-  if (!item || item.availableQuantity < r.quantity) return res.status(400).json({ message: 'สต็อกไม่พอสำหรับอนุมัติ' });
-  item.availableQuantity -= r.quantity;
+  if (!r.isCustomItem && r.itemId !== 'CUSTOM') {
+    const item = db.equipment.find(e => e.id === r.itemId);
+    if (!item || item.availableQuantity < r.quantity) return res.status(400).json({ message: 'สต็อกไม่พอสำหรับอนุมัติ' });
+    item.availableQuantity -= r.quantity;
+  }
   r.status = 'APPROVED';
   saveDB(db); changed();
 
@@ -276,8 +299,10 @@ app.patch('/api/records/:id/reject', requireAdmin, (req, res) => {
 app.patch('/api/records/:id/return', requireAdmin, (req, res) => {
   const r = findRecord(req, res); if (!r) return;
   if (r.status !== 'APPROVED') return res.status(400).json({ message: 'รายการนี้ไม่ได้อยู่ในสถานะกำลังยืม' });
-  const item = db.equipment.find(e => e.id === r.itemId);
-  if (item) item.availableQuantity = Math.min(item.totalQuantity, item.availableQuantity + r.quantity);
+  if (!r.isCustomItem && r.itemId !== 'CUSTOM') {
+    const item = db.equipment.find(e => e.id === r.itemId);
+    if (item) item.availableQuantity = Math.min(item.totalQuantity, item.availableQuantity + r.quantity);
+  }
   r.status = 'RETURNED';
   r.returnedAt = new Date().toISOString();
   saveDB(db); changed();
@@ -298,11 +323,11 @@ app.patch('/api/records/:id/return', requireAdmin, (req, res) => {
 app.get('/api/export/csv', requireAdmin, (_req, res) => {
   const label: Record<string, string> = { PENDING: 'รออนุมัติ', APPROVED: 'กำลังยืม', REJECTED: 'ปฏิเสธ', RETURNED: 'คืนแล้ว' };
   const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['รหัสรายการ', 'อุปกรณ์', 'จำนวน', 'ผู้ยืม', 'รหัส', 'เบอร์โทร', 'วันที่ยืม', 'กำหนดคืน', 'สถานะ', 'หมายเหตุ'];
-  const rows = db.records.map(r => [r.recordId, r.itemName, r.quantity, r.borrowerName, r.borrowerId, r.borrowerPhone, r.borrowDate, r.returnDate, label[r.status], r.rejectReason || ''].map(q).join(','));
+  const head = ['รหัสรายการ', 'อุปกรณ์', 'ประเภท', 'จำนวน', 'ผู้ยืม', 'รหัส', 'เบอร์โทร', 'วันที่ยืม', 'กำหนดคืน', 'สถานะ', 'หมายเหตุ'];
+  const rows = db.records.map(r => [r.recordId, r.itemName, r.isCustomItem ? 'นอกรายการ' : 'ในสต๊อก', r.quantity, r.borrowerName, r.borrowerId, r.borrowerPhone, r.borrowDate, r.returnDate, label[r.status], r.rejectReason || ''].map(q).join(','));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="sportborrow_report.csv"');
-  res.send('﻿' + [head.map(q).join(','), ...rows].join('\r\n'));
+  res.send('\uFEFF' + [head.map(q).join(','), ...rows].join('\r\n'));
 });
 
 // production: เสิร์ฟไฟล์ที่ build แล้ว

@@ -19,6 +19,7 @@ export default function App() {
   const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [records, setRecords] = useState<BorrowRecord[]>([]);
   const [borrowItem, setBorrowItem] = useState<Equipment | null>(null);
+  const [customBorrowOpen, setCustomBorrowOpen] = useState(false);
   const [passOpen, setPassOpen] = useState(false);
   const [pass, setPass] = useState('');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -82,8 +83,11 @@ export default function App() {
   };
 
   const submitBorrow = async (form: BorrowForm) => {
-    try { await run(() => api.submitBorrow(form), 'ส่งคำขอยืมเข้าหลังบ้านเรียบร้อยแล้ว'); setBorrowItem(null); }
-    catch { /* แสดง toast แล้ว */ }
+    try {
+      await run(() => api.submitBorrow(form), 'ส่งคำขอยืมเข้าหลังบ้านเรียบร้อยแล้ว');
+      setBorrowItem(null);
+      setCustomBorrowOpen(false);
+    } catch { /* แสดง toast แล้ว */ }
   };
 
   const reject = (r: BorrowRecord) => {
@@ -113,7 +117,13 @@ export default function App() {
           </section>
         )}
 
-        {tab === 'catalog' && <CatalogView equipment={equipment} onBorrow={setBorrowItem} />}
+        {tab === 'catalog' && (
+          <CatalogView
+            equipment={equipment}
+            onBorrow={setBorrowItem}
+            onBorrowCustom={() => setCustomBorrowOpen(true)}
+          />
+        )}
         {tab === 'requests' && isAdmin && (
           <HistoryView
             records={records}
@@ -135,7 +145,12 @@ export default function App() {
         )}
       </main>
 
-      <BorrowModal item={borrowItem} onClose={() => setBorrowItem(null)} onSubmit={submitBorrow} />
+      <BorrowModal
+        item={borrowItem}
+        isCustomMode={customBorrowOpen}
+        onClose={() => { setBorrowItem(null); setCustomBorrowOpen(false); }}
+        onSubmit={submitBorrow}
+      />
 
       {passOpen && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
