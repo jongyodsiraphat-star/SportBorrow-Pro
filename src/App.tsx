@@ -83,11 +83,9 @@ export default function App() {
   };
 
   const submitBorrow = async (form: BorrowForm) => {
-    try {
-      await run(() => api.submitBorrow(form), 'ส่งคำขอยืมเข้าหลังบ้านเรียบร้อยแล้ว');
-      setBorrowItem(null);
-      setCustomBorrowOpen(false);
-    } catch { /* แสดง toast แล้ว */ }
+    await run(() => api.submitBorrow(form), 'ส่งคำขอยืมเข้าหลังบ้านเรียบร้อยแล้ว');
+    setBorrowItem(null);
+    setCustomBorrowOpen(false);
   };
 
   const reject = (r: BorrowRecord) => {
@@ -146,6 +144,7 @@ export default function App() {
       </main>
 
       <BorrowModal
+        key={`${customBorrowOpen ? 'custom' : borrowItem?.id ?? 'closed'}`}
         item={borrowItem}
         isCustomMode={customBorrowOpen}
         onClose={() => { setBorrowItem(null); setCustomBorrowOpen(false); }}
