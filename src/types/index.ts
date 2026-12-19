@@ -8,7 +8,12 @@ export interface Equipment {
   location: string;
 }
 
-export type RecordStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED';
+export type RecordStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'RETURN_PENDING'
+  | 'REJECTED'
+  | 'RETURNED';
 
 export interface BorrowRecord {
   recordId: string;
@@ -17,6 +22,7 @@ export interface BorrowRecord {
   isCustomItem?: boolean;
   itemPhoto?: string;
   borrowerPhoto?: string;
+  returnPhoto?: string;
   borrowerName: string;
   borrowerId: string;
   borrowerPhone: string;
@@ -26,6 +32,7 @@ export interface BorrowRecord {
   status: RecordStatus;
   createdAt: string;
   rejectReason?: string;
+  returnRequestedAt?: string;
   returnedAt?: string;
 }
 

@@ -13,6 +13,7 @@ interface Props {
 const STATUS: Record<RecordStatus, { label: string; cls: string }> = {
   PENDING: { label: 'รออนุมัติ', cls: 'bg-amber-100 text-amber-800' },
   APPROVED: { label: 'กำลังยืม', cls: 'bg-orange-100 text-orange-700' },
+  RETURN_PENDING: { label: 'รอตรวจคืน', cls: 'bg-sky-100 text-sky-800' },
   REJECTED: { label: 'ปฏิเสธ', cls: 'bg-rose-100 text-rose-700' },
   RETURNED: { label: 'คืนแล้ว', cls: 'bg-emerald-100 text-emerald-700' }
 };
@@ -21,11 +22,11 @@ const FILTERS: { id: 'ALL' | RecordStatus; label: string }[] = [
   { id: 'ALL', label: 'ทั้งหมด' },
   { id: 'PENDING', label: 'รออนุมัติ' },
   { id: 'APPROVED', label: 'กำลังยืม' },
+  { id: 'RETURN_PENDING', label: 'รอตรวจคืน' },
   { id: 'RETURNED', label: 'คืนแล้ว' },
   { id: 'REJECTED', label: 'ปฏิเสธ' }
 ];
 
-// หน้าคำขอยืม + ประวัติย้อนหลัง (Admin อนุมัติ/ปฏิเสธ/รับคืน ดูรูปหลักฐาน และส่งออก CSV)
 export default function HistoryView({ records, onApprove, onReject, onReturn, onExport }: Props) {
   const [filter, setFilter] = useState<'ALL' | RecordStatus>('ALL');
   const [photoRecord, setPhotoRecord] = useState<BorrowRecord | null>(null);
@@ -70,8 +71,8 @@ export default function HistoryView({ records, onApprove, onReject, onReturn, on
                 <tr><td colSpan={7} className="py-10 text-center text-slate-400">ไม่มีรายการ</td></tr>
               )}
               {list.map(r => {
-                const overdue = r.status === 'APPROVED' && r.returnDate < today;
-                const hasPhotos = Boolean(r.itemPhoto || r.borrowerPhoto);
+                const overdue = (r.status === 'APPROVED' || r.status === 'RETURN_PENDING') && r.returnDate < today;
+                const hasPhotos = Boolean(r.itemPhoto || r.borrowerPhoto || r.returnPhoto);
                 return (
                   <tr key={r.recordId} className="hover:bg-slate-50">
                     <td className="py-3 px-4 font-mono text-[11px]">{r.recordId}</td>
@@ -113,7 +114,7 @@ export default function HistoryView({ records, onApprove, onReject, onReturn, on
                           <button onClick={() => onReject(r)} className="px-2.5 py-1 bg-rose-100 text-rose-600 rounded-lg text-xs font-semibold inline-flex items-center"><X className="w-3 h-3 mr-1" />ปฏิเสธ</button>
                         </>
                       )}
-                      {r.status === 'APPROVED' && (
+                      {(r.status === 'APPROVED' || r.status === 'RETURN_PENDING') && (
                         <button onClick={() => onReturn(r)} className="px-3 py-1 bg-brand-orange text-white rounded-lg text-xs font-semibold inline-flex items-center"><RotateCcw className="w-3 h-3 mr-1" />รับคืน</button>
                       )}
                     </td>
@@ -127,44 +128,40 @@ export default function HistoryView({ records, onApprove, onReject, onReturn, on
 
       {photoRecord && (
         <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-3xl w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setPhotoRecord(null)}
               className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2"
             >
               <X className="w-5 h-5" />
             </button>
-            <h3 className="text-base font-bold text-slate-800">รูปหลักฐานการยืม</h3>
+            <h3 className="text-base font-bold text-slate-800">รูปหลักฐานการยืม / การคืน</h3>
             <p className="text-xs text-slate-500 mb-4">
               {photoRecord.itemName} (x{photoRecord.quantity}) · ผู้ยืม: {photoRecord.borrowerName} ({photoRecord.borrowerId})
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <div className="text-xs font-semibold text-slate-600">รูปของที่ยืม</div>
                 {photoRecord.itemPhoto ? (
-                  <img
-                    src={photoRecord.itemPhoto}
-                    alt="รูปของที่ยืม"
-                    className="w-full h-64 object-cover rounded-2xl border border-slate-200 bg-slate-50"
-                  />
+                  <img src={photoRecord.itemPhoto} alt="รูปของที่ยืม" className="w-full h-56 object-cover rounded-2xl border border-slate-200 bg-slate-50" />
                 ) : (
-                  <div className="h-64 rounded-2xl border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">
-                    ไม่มีรูปของที่ยืม
-                  </div>
+                  <div className="h-56 rounded-2xl border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">ไม่มีรูป</div>
                 )}
               </div>
               <div className="space-y-1.5">
                 <div className="text-xs font-semibold text-slate-600">รูปหน้าผู้ยืม</div>
                 {photoRecord.borrowerPhoto ? (
-                  <img
-                    src={photoRecord.borrowerPhoto}
-                    alt="รูปหน้าผู้ยืม"
-                    className="w-full h-64 object-cover rounded-2xl border border-slate-200 bg-slate-50"
-                  />
+                  <img src={photoRecord.borrowerPhoto} alt="รูปหน้าผู้ยืม" className="w-full h-56 object-cover rounded-2xl border border-slate-200 bg-slate-50" />
                 ) : (
-                  <div className="h-64 rounded-2xl border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">
-                    ไม่มีรูปหน้าผู้ยืม
-                  </div>
+                  <div className="h-56 rounded-2xl border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">ไม่มีรูป</div>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-xs font-semibold text-slate-600">รูปอุปกรณ์ตอนคืน</div>
+                {photoRecord.returnPhoto ? (
+                  <img src={photoRecord.returnPhoto} alt="รูปอุปกรณ์ตอนคืน" className="w-full h-56 object-cover rounded-2xl border border-emerald-200 bg-slate-50" />
+                ) : (
+                  <div className="h-56 rounded-2xl border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">ยังไม่มีรูปคืน</div>
                 )}
               </div>
             </div>

@@ -52,8 +52,10 @@ export default function BorrowModal({
   const [photoError, setPhotoError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const isCustom = isCustomMode || !item;
-  if (!isCustom && !item) return null;
+  const isOpen = Boolean(item || isCustomMode);
+  if (!isOpen) return null;
+
+  const isCustom = isCustomMode;
 
   const handlePhoto = async (
     e: ChangeEvent<HTMLInputElement>,
@@ -80,6 +82,11 @@ export default function BorrowModal({
     setItemPhoto('');
     setBorrowerPhoto('');
     setPhotoError('');
+  };
+
+  const handleClose = () => {
+    resetForm();
+    onClose();
   };
 
   const submit = async (e: FormEvent) => {
@@ -124,7 +131,8 @@ export default function BorrowModal({
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
         <button
-          onClick={onClose}
+          type="button"
+          onClick={handleClose}
           className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2"
         >
           <X className="w-5 h-5" />
@@ -264,7 +272,7 @@ export default function BorrowModal({
           <div className="pt-2 flex space-x-2.5">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="w-1/2 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm"
             >
               ยกเลิก

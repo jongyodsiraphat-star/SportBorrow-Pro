@@ -31,8 +31,14 @@ export const api = {
   deleteEquipment: (id: string) => request<null>(`/api/equipment/${id}`, { method: 'DELETE' }),
 
   getRecords: () => request<BorrowRecord[]>('/api/records'),
+  getActiveRecords: () => request<BorrowRecord[]>('/api/records/active'),
   submitBorrow: (f: BorrowForm) =>
     request<BorrowRecord>('/api/borrow', { method: 'POST', body: JSON.stringify(f) }),
+  requestReturn: (id: string, returnPhoto: string) =>
+    request<BorrowRecord>(`/api/records/${id}/request-return`, {
+      method: 'PATCH',
+      body: JSON.stringify({ returnPhoto }),
+    }),
   approve: (id: string) => request<BorrowRecord>(`/api/records/${id}/approve`, { method: 'PATCH' }),
   reject: (id: string, reason: string) =>
     request<BorrowRecord>(`/api/records/${id}/reject`, { method: 'PATCH', body: JSON.stringify({ reason }) }),

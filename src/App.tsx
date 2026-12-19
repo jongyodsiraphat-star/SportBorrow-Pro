@@ -1,10 +1,11 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { ShieldCheck, X } from 'lucide-react';
+import { RotateCcw, ShieldCheck, X } from 'lucide-react';
 import Header from './components/Header';
 import StatsView from './components/StatsView';
 import CatalogView from './components/CatalogView';
 import BorrowModal from './components/BorrowModal';
+import ReturnModal from './components/ReturnModal';
 import HistoryView from './components/HistoryView';
 import InventoryView from './components/InventoryView';
 import Notifications from './components/Notifications';
@@ -18,8 +19,10 @@ export default function App() {
   const [connected, setConnected] = useState(false);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
   const [records, setRecords] = useState<BorrowRecord[]>([]);
+  const [activeRecords, setActiveRecords] = useState<BorrowRecord[]>([]);
   const [borrowItem, setBorrowItem] = useState<Equipment | null>(null);
   const [customBorrowOpen, setCustomBorrowOpen] = useState(false);
+  const [returnOpen, setReturnOpen] = useState(false);
   const [passOpen, setPassOpen] = useState(false);
   const [pass, setPass] = useState('');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -38,7 +41,12 @@ export default function App() {
 
   const load = useCallback(async () => {
     try {
-      setEquipment(await api.getEquipment());
+      const [eqList, activeList] = await Promise.all([
+        api.getEquipment(),
+        api.getActiveRecords().catch(() => []),
+      ]);
+      setEquipment(eqList);
+      setActiveRecords(activeList);
       if (adminRef.current) setRecords(await api.getRecords());
     } catch (err: any) {
       if (adminRef.current && /Admin/.test(err.message)) { logout(); toast('เซสชัน Admin หมดอายุ กรุณาเข้าสู่ระบบใหม่', 'error'); }
@@ -56,6 +64,13 @@ export default function App() {
       if (adminRef.current) {
         playBeep();
         toast(`🔔 มีคำขอยืมใหม่: ${r.itemName} (${r.borrowerName})`, 'info');
+      }
+    });
+    socket.on('admin_return_request', (r: BorrowRecord) => {
+      if (adminRef.current) {
+        playBeep();
+        toast(`📸 มีคำขอคืนอุปกรณ์ใหม่: ${r.itemName} (${r.borrowerName})`, 'info');
+        setTab('requests');
       }
     });
     return () => { socket.disconnect(); };
@@ -88,13 +103,17 @@ export default function App() {
     setCustomBorrowOpen(false);
   };
 
+  const submitReturn = async (recordId: string, returnPhoto: string) => {
+    await run(() => api.requestReturn(recordId, returnPhoto), 'ส่งคำขอคืนพร้อมรูปเรียบร้อย รอ Admin ตรวจสอบ');
+  };
+
   const reject = (r: BorrowRecord) => {
     const reason = window.prompt(`เหตุผลที่ปฏิเสธคำขอ ${r.itemName} (ไม่บังคับ)`, '');
     if (reason === null) return;
     run(() => api.reject(r.recordId, reason), 'ปฏิเสธคำขอแล้ว').catch(() => {});
   };
 
-  const pendingCount = records.filter(r => r.status === 'PENDING').length;
+  const pendingCount = records.filter(r => r.status === 'PENDING' || r.status === 'RETURN_PENDING').length;
 
   return (
     <div className="min-h-screen flex flex-col bg-brand-bg text-slate-800 pb-20 md:pb-0">
@@ -109,8 +128,17 @@ export default function App() {
               <h2 className="text-lg sm:text-xl font-bold">ยืมอุปกรณ์กีฬาออนไลน์ (SportBorrow Pro)</h2>
               <p className="text-xs sm:text-sm text-blue-200 mt-1">ส่งคำขอยืมอุปกรณ์แบบ Real-time เข้าสู่ระบบหลังบ้าน</p>
             </div>
-            <div className="flex items-center space-x-2 bg-white/10 px-3.5 py-1.5 rounded-2xl text-xs font-medium shrink-0">
-              <ShieldCheck className="w-4 h-4 text-amber-400" /><span>สิทธิ์ผู้ใช้งานทั่วไป</span>
+            <div className="flex items-center flex-wrap gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setReturnOpen(true)}
+                className="flex items-center space-x-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 px-3.5 py-1.5 rounded-2xl text-xs font-bold shadow-sm transition"
+              >
+                <RotateCcw className="w-4 h-4" /><span>แจ้งคืนอุปกรณ์</span>
+              </button>
+              <div className="flex items-center space-x-2 bg-white/10 px-3.5 py-1.5 rounded-2xl text-xs font-medium">
+                <ShieldCheck className="w-4 h-4 text-amber-400" /><span>สิทธิ์ผู้ใช้งานทั่วไป</span>
+              </div>
             </div>
           </section>
         )}
@@ -149,6 +177,13 @@ export default function App() {
         isCustomMode={customBorrowOpen}
         onClose={() => { setBorrowItem(null); setCustomBorrowOpen(false); }}
         onSubmit={submitBorrow}
+      />
+
+      <ReturnModal
+        isOpen={returnOpen}
+        records={isAdmin ? records.filter(r => r.status === 'APPROVED') : activeRecords}
+        onClose={() => setReturnOpen(false)}
+        onSubmit={submitReturn}
       />
 
       {passOpen && (

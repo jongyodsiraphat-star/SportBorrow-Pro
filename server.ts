@@ -80,13 +80,14 @@ async function sendLineNotification(message: string): Promise<void> {
 }
 
 // ---------- ฐานข้อมูล (ไฟล์ JSON) ----------
+type RecordStatus = 'PENDING' | 'APPROVED' | 'RETURN_PENDING' | 'REJECTED' | 'RETURNED';
 interface Equipment { id: string; name: string; category: string; totalQuantity: number; availableQuantity: number; image: string; location: string; }
 interface BorrowRecord {
   recordId: string; itemId: string; itemName: string;
-  isCustomItem?: boolean; itemPhoto?: string; borrowerPhoto?: string;
+  isCustomItem?: boolean; itemPhoto?: string; borrowerPhoto?: string; returnPhoto?: string;
   borrowerName: string; borrowerId: string;
   borrowerPhone: string; quantity: number; borrowDate: string; returnDate: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RETURNED'; createdAt: string; rejectReason?: string; returnedAt?: string;
+  status: RecordStatus; createdAt: string; rejectReason?: string; returnRequestedAt?: string; returnedAt?: string;
 }
 interface DB { equipment: Equipment[]; records: BorrowRecord[]; }
 
@@ -191,6 +192,26 @@ app.delete('/api/equipment/:id', requireAdmin, (req, res) => {
 // คำขอยืม
 app.get('/api/records', requireAdmin, (_req, res) => res.json({ data: db.records }));
 
+// รายการที่กำลังยืมสำหรับผู้ใช้ทั่วไปใช้เลือกแจ้งคืน (ไม่เปิดเบอร์/รูปส่วนตัว)
+app.get('/api/records/active', (_req, res) => {
+  const active = db.records
+    .filter(r => r.status === 'APPROVED')
+    .map(r => ({
+      recordId: r.recordId,
+      itemId: r.itemId,
+      itemName: r.itemName,
+      isCustomItem: r.isCustomItem,
+      borrowerName: r.borrowerName,
+      borrowerId: r.borrowerId,
+      quantity: r.quantity,
+      borrowDate: r.borrowDate,
+      returnDate: r.returnDate,
+      status: r.status,
+      createdAt: r.createdAt,
+    }));
+  res.json({ data: active });
+});
+
 app.post('/api/borrow', (req, res) => {
   const { itemId, itemName, isCustomItem, itemPhoto, borrowerPhoto, borrowerName, borrowerId, borrowerPhone, returnDate } = req.body || {};
   const quantity = Number(req.body?.quantity) || 1;
@@ -252,6 +273,34 @@ function findRecord(req: express.Request, res: express.Response) {
   return r;
 }
 
+// ผู้ใช้แจ้งคืนพร้อมแนบรูป -> รอ Admin ตรวจคืน
+app.patch('/api/records/:id/request-return', (req, res) => {
+  const r = findRecord(req, res); if (!r) return;
+  const { returnPhoto } = req.body || {};
+  if (!returnPhoto || typeof returnPhoto !== 'string')
+    return res.status(400).json({ message: 'กรุณาแนบรูปอุปกรณ์ตอนคืน' });
+  if (r.status !== 'APPROVED')
+    return res.status(400).json({ message: 'รายการนี้ไม่ได้อยู่ในสถานะกำลังยืม' });
+
+  r.status = 'RETURN_PENDING';
+  r.returnPhoto = returnPhoto;
+  r.returnRequestedAt = new Date().toISOString();
+  saveDB(db);
+  io.emit('admin_return_request', r);
+  changed();
+
+  void sendLineNotification(
+    [
+      '📸 มีคำขอคืนอุปกรณ์ใหม่ รอตรวจรูป (SportBorrow Pro)',
+      `รหัสรายการ: ${r.recordId}`,
+      `อุปกรณ์: ${r.itemName} (${r.quantity} ชิ้น)`,
+      `ผู้คืน: ${r.borrowerName} (${r.borrowerId})`,
+    ].join('\n')
+  );
+
+  res.json({ data: r });
+});
+
 app.patch('/api/records/:id/approve', requireAdmin, (req, res) => {
   const r = findRecord(req, res); if (!r) return;
   if (r.status !== 'PENDING') return res.status(400).json({ message: 'รายการนี้ถูกดำเนินการไปแล้ว' });
@@ -298,7 +347,8 @@ app.patch('/api/records/:id/reject', requireAdmin, (req, res) => {
 
 app.patch('/api/records/:id/return', requireAdmin, (req, res) => {
   const r = findRecord(req, res); if (!r) return;
-  if (r.status !== 'APPROVED') return res.status(400).json({ message: 'รายการนี้ไม่ได้อยู่ในสถานะกำลังยืม' });
+  if (r.status !== 'APPROVED' && r.status !== 'RETURN_PENDING')
+    return res.status(400).json({ message: 'รายการนี้ไม่ได้อยู่ในสถานะกำลังยืมหรือรอตรวจคืน' });
   if (!r.isCustomItem && r.itemId !== 'CUSTOM') {
     const item = db.equipment.find(e => e.id === r.itemId);
     if (item) item.availableQuantity = Math.min(item.totalQuantity, item.availableQuantity + r.quantity);
@@ -321,7 +371,13 @@ app.patch('/api/records/:id/return', requireAdmin, (req, res) => {
 
 // ส่งออก CSV
 app.get('/api/export/csv', requireAdmin, (_req, res) => {
-  const label: Record<string, string> = { PENDING: 'รออนุมัติ', APPROVED: 'กำลังยืม', REJECTED: 'ปฏิเสธ', RETURNED: 'คืนแล้ว' };
+  const label: Record<string, string> = {
+    PENDING: 'รออนุมัติ',
+    APPROVED: 'กำลังยืม',
+    RETURN_PENDING: 'รอตรวจคืน',
+    REJECTED: 'ปฏิเสธ',
+    RETURNED: 'คืนแล้ว',
+  };
   const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const head = ['รหัสรายการ', 'อุปกรณ์', 'ประเภท', 'จำนวน', 'ผู้ยืม', 'รหัส', 'เบอร์โทร', 'วันที่ยืม', 'กำหนดคืน', 'สถานะ', 'หมายเหตุ'];
   const rows = db.records.map(r => [r.recordId, r.itemName, r.isCustomItem ? 'นอกรายการ' : 'ในสต๊อก', r.quantity, r.borrowerName, r.borrowerId, r.borrowerPhone, r.borrowDate, r.returnDate, label[r.status], r.rejectReason || ''].map(q).join(','));
