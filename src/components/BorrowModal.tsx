@@ -89,6 +89,7 @@ export default function BorrowModal({
       return;
     }
 
+    setPhotoError('');
     setBusy(true);
     try {
       await onSubmit({
@@ -104,6 +105,13 @@ export default function BorrowModal({
         returnDate,
       });
       resetForm();
+      onClose();
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'ส่งคำขอยืมไม่สำเร็จ ลองใหม่อีกครั้งครับ';
+      setPhotoError(msg);
     } finally {
       setBusy(false);
     }
